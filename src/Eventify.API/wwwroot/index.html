@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eventify — Beautiful Digital Event Programs</title>
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    /* Landing page specific styles */
+    .hero {
+      background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 60%, var(--primary-light) 100%);
+      color: white;
+      padding: 5rem 1rem 4rem;
+      text-align: center;
+    }
+    .hero h1 { color: white; margin-bottom: 1rem; }
+    .hero p { color: rgba(255,255,255,0.85); font-size: 1.15rem; max-width: 560px; margin: 0 auto 2rem; }
+    .hero-cta { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+
+    .features { padding: 4rem 1rem; }
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.5rem;
+      margin-top: 2rem;
+    }
+    .feature-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1.75rem;
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    .feature-icon { font-size: 2.5rem; margin-bottom: 1rem; }
+    .feature-card h3 { color: var(--text); margin-bottom: 0.5rem; }
+
+    .event-types { background: var(--surface-2); padding: 4rem 1rem; }
+    .event-types-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+    .event-type-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      text-align: center;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .event-type-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: var(--primary); }
+    .event-type-card .icon { font-size: 2rem; margin-bottom: 0.75rem; }
+    .event-type-card h4 { color: var(--text); font-size: 1rem; }
+
+    .how-it-works { padding: 4rem 1rem; }
+    .steps-list { display: flex; flex-direction: column; gap: 1.5rem; margin-top: 2rem; max-width: 600px; margin-left: auto; margin-right: auto; }
+    .step-item { display: flex; gap: 1rem; align-items: flex-start; }
+    .step-circle {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--primary); color: white;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; flex-shrink: 0;
+    }
+    .step-item h4 { color: var(--text); margin-bottom: 0.25rem; }
+
+    .cta-section {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: white;
+      padding: 4rem 1rem;
+      text-align: center;
+    }
+    .cta-section h2 { color: white; margin-bottom: 1rem; }
+    .cta-section p { color: rgba(255,255,255,0.85); margin-bottom: 2rem; }
+
+    footer {
+      background: var(--primary-dark);
+      color: rgba(255,255,255,0.6);
+      text-align: center;
+      padding: 1.5rem;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar">
+  <a href="/" class="navbar-brand">Eventify<span>.</span></a>
+  <div class="navbar-actions" id="nav-actions"></div>
+</nav>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="container">
+    <h1>Beautiful Digital Event Programs</h1>
+    <p>Replace printed programs with elegant, shareable digital experiences for funerals, weddings, church services, and celebrations.</p>
+    <div class="hero-cta">
+      <a href="/register.html" class="btn btn-accent btn-lg" id="hero-cta-btn">
+        ✨ Create an Event Program
+      </a>
+      <a href="#how-it-works" class="btn btn-lg" style="background:rgba(255,255,255,0.15);color:white;border:2px solid rgba(255,255,255,0.4)">
+        See How It Works
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- Features -->
+<section class="features">
+  <div class="container">
+    <div class="text-center mb-3">
+      <h2>Everything you need, nothing you don't</h2>
+      <p>Designed for simplicity. Built for meaningful moments.</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">📱</div>
+        <h3>Mobile-First</h3>
+        <p>Programs look stunning on any phone. No app download needed.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🎨</div>
+        <h3>Template-Driven</h3>
+        <p>Choose from beautiful templates designed for each event type.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔗</div>
+        <h3>Instant Sharing</h3>
+        <p>Share via a unique link or QR code. Works anywhere, instantly.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">✏️</div>
+        <h3>Easy Editing</h3>
+        <p>Edit text, upload photos, reorder sections — all in minutes.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔒</div>
+        <h3>Privacy Control</h3>
+        <p>Keep programs private with optional password protection.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">♻️</div>
+        <h3>Reusable</h3>
+        <p>Duplicate programs to reuse structure for future events.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Event Types -->
+<section class="event-types">
+  <div class="container">
+    <div class="text-center mb-3">
+      <h2>Made for every occasion</h2>
+      <p>Templates tailored to the unique needs of each event type.</p>
+    </div>
+    <div class="event-types-grid">
+      <div class="event-type-card" onclick="goCreate('Funeral')">
+        <div class="icon">🕊️</div>
+        <h4>Funeral</h4>
+        <p style="font-size:0.8rem">Order of service, tributes, gallery</p>
+      </div>
+      <div class="event-type-card" onclick="goCreate('Wedding')">
+        <div class="icon">💍</div>
+        <h4>Wedding</h4>
+        <p style="font-size:0.8rem">Ceremony order, bridal party, gallery</p>
+      </div>
+      <div class="event-type-card" onclick="goCreate('ChurchService')">
+        <div class="icon">⛪</div>
+        <h4>Church Service</h4>
+        <p style="font-size:0.8rem">Worship order, sermon notes, announcements</p>
+      </div>
+      <div class="event-type-card" onclick="goCreate('Celebration')">
+        <div class="icon">🎉</div>
+        <h4>Birthday / Celebration</h4>
+        <p style="font-size:0.8rem">Programme, gallery, special message</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section class="how-it-works" id="how-it-works">
+  <div class="container">
+    <div class="text-center mb-3">
+      <h2>How it works</h2>
+      <p>From idea to shareable program in minutes.</p>
+    </div>
+    <div class="steps-list">
+      <div class="step-item">
+        <div class="step-circle">1</div>
+        <div>
+          <h4>Create your event</h4>
+          <p>Enter the event name, date, location, and choose the event type.</p>
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-circle">2</div>
+        <div>
+          <h4>Choose a template</h4>
+          <p>Pick from beautiful templates designed for your event type.</p>
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-circle">3</div>
+        <div>
+          <h4>Edit your content</h4>
+          <p>Fill in the sections, upload photos, reorder as needed.</p>
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-circle">4</div>
+        <div>
+          <h4>Publish and share</h4>
+          <p>Get a unique link and QR code. Share with attendees instantly.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section">
+  <div class="container">
+    <h2>Ready to create your first program?</h2>
+    <p>It's free to get started. No credit card required.</p>
+    <a href="/register.html" class="btn btn-accent btn-lg" id="cta-bottom-btn">
+      ✨ Create an Event Program
+    </a>
+  </div>
+</section>
+
+<footer>
+  <p>Eventify &copy; 2025 — Beautiful digital event programs</p>
+</footer>
+
+<script src="/app.js"></script>
+<script>
+  initNavbar();
+
+  // If already logged in, CTA goes to dashboard
+  if (Auth.isLoggedIn()) {
+    document.getElementById('hero-cta-btn').href = '/create.html';
+    document.getElementById('cta-bottom-btn').href = '/create.html';
+  }
+
+  function goCreate(eventType) {
+    if (Auth.isLoggedIn()) {
+      window.location.href = `/create.html?type=${eventType}`;
+    } else {
+      window.location.href = `/register.html?next=/create.html?type=${eventType}`;
+    }
+  }
+</script>
+</body>
+</html>

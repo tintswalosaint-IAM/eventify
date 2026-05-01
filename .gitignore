@@ -1,0 +1,21 @@
+# .NET build output
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# SQLite database (local data, don't commit)
+*.db
+*.db-shm
+*.db-wal
+
+# .NET secrets
+appsettings.Development.json
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Kiro local config (optional — remove this line if you want specs in the repo)
+# .kiro/

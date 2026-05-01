@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Program — Eventify</title>
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    .event-type-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .event-type-option {
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s;
+      background: var(--surface);
+    }
+    .event-type-option:hover { border-color: var(--primary); background: #F0FDF4; }
+    .event-type-option.selected { border-color: var(--primary); background: #F0FDF4; box-shadow: 0 0 0 3px rgba(45,106,79,0.15); }
+    .event-type-option .icon { font-size: 2rem; margin-bottom: 0.5rem; }
+    .event-type-option h4 { font-size: 0.9rem; color: var(--text); }
+
+    .template-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .template-option {
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      background: var(--surface);
+    }
+    .template-option:hover { border-color: var(--primary); }
+    .template-option.selected { border-color: var(--primary); background: #F0FDF4; box-shadow: 0 0 0 3px rgba(45,106,79,0.15); }
+    .template-option h4 { margin-bottom: 0.5rem; font-size: 0.95rem; }
+    .template-sections { list-style: none; font-size: 0.8rem; color: var(--text-muted); }
+    .template-sections li::before { content: '• '; color: var(--primary); }
+
+    .step-content { display: none; }
+    .step-content.active { display: block; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a href="/" class="navbar-brand">Eventify<span>.</span></a>
+  <div class="navbar-actions" id="nav-actions"></div>
+</nav>
+
+<div class="container page">
+  <div class="mb-3">
+    <a href="/dashboard.html" style="color:var(--text-muted);font-size:0.9rem;text-decoration:none">← Back to Dashboard</a>
+  </div>
+
+  <h2 class="mb-1">Create New Program</h2>
+  <p class="mb-3">Follow the steps to set up your event program.</p>
+
+  <!-- Step indicator -->
+  <div class="steps">
+    <div class="step active" id="step-indicator-1">
+      <div class="step-num">1</div>
+      <div class="step-label">Event Details</div>
+    </div>
+    <div class="step-divider"></div>
+    <div class="step" id="step-indicator-2">
+      <div class="step-num">2</div>
+      <div class="step-label">Choose Template</div>
+    </div>
+    <div class="step-divider"></div>
+    <div class="step" id="step-indicator-3">
+      <div class="step-num">3</div>
+      <div class="step-label">Edit &amp; Publish</div>
+    </div>
+  </div>
+
+  <div id="alert-box"></div>
+
+  <!-- Step 1: Event Details -->
+  <div class="step-content active card" id="step-1">
+    <h3 class="mb-2">Event Details</h3>
+
+    <div class="form-group">
+      <label>Event Type</label>
+      <div class="event-type-grid">
+        <div class="event-type-option" data-type="Funeral" onclick="selectEventType('Funeral')">
+          <div class="icon">🕊️</div>
+          <h4>Funeral</h4>
+        </div>
+        <div class="event-type-option" data-type="Wedding" onclick="selectEventType('Wedding')">
+          <div class="icon">💍</div>
+          <h4>Wedding</h4>
+        </div>
+        <div class="event-type-option" data-type="ChurchService" onclick="selectEventType('ChurchService')">
+          <div class="icon">⛪</div>
+          <h4>Church Service</h4>
+        </div>
+        <div class="event-type-option" data-type="Celebration" onclick="selectEventType('Celebration')">
+          <div class="icon">🎉</div>
+          <h4>Birthday / Celebration</h4>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="event-name">Event Name *</label>
+      <input type="text" id="event-name" placeholder="e.g. Smith Family Funeral, Sarah & John's Wedding" required />
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label for="event-date">Date *</label>
+        <input type="date" id="event-date" required />
+      </div>
+      <div class="form-group">
+        <label for="event-time">Time *</label>
+        <input type="time" id="event-time" required />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="event-location">Location *</label>
+      <input type="text" id="event-location" placeholder="e.g. St Mary's Church, Johannesburg" required />
+    </div>
+
+    <div class="form-group">
+      <label for="event-description">Description (optional)</label>
+      <textarea id="event-description" placeholder="A brief description of the event..."></textarea>
+    </div>
+
+    <button class="btn btn-primary btn-lg" onclick="goToStep2()">
+      Continue to Template Selection →
+    </button>
+  </div>
+
+  <!-- Step 2: Template Selection -->
+  <div class="step-content card" id="step-2">
+    <h3 class="mb-1">Choose a Template</h3>
+    <p class="mb-3">Select the template that best fits your event.</p>
+
+    <div id="template-grid" class="template-grid">
+      <div class="loading-overlay"><div class="spinner"></div></div>
+    </div>
+
+    <div style="display:flex;gap:1rem;flex-wrap:wrap">
+      <button class="btn btn-ghost" onclick="goToStep(1)">← Back</button>
+      <button class="btn btn-primary btn-lg" id="confirm-template-btn" onclick="createProgram()" disabled>
+        Create Program →
+      </button>
+    </div>
+  </div>
+
+  <!-- Step 3: Redirect to editor -->
+  <div class="step-content card" id="step-3">
+    <div class="loading-overlay">
+      <div class="spinner"></div>
+      <span>Setting up your program...</span>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+<script>
+  requireAuth();
+  initNavbar();
+
+  let selectedEventType = null;
+  let selectedTemplate = null;
+  let currentStep = 1;
+
+  // Pre-select event type from URL param (e.g. from landing page)
+  const params = new URLSearchParams(window.location.search);
+  const preType = params.get('type');
+  if (preType) selectEventType(preType);
+
+  function selectEventType(type) {
+    selectedEventType = type;
+    document.querySelectorAll('.event-type-option').forEach(el => {
+      el.classList.toggle('selected', el.dataset.type === type);
+    });
+  }
+
+  function goToStep(n) {
+    document.getElementById(`step-${currentStep}`).classList.remove('active');
+    document.getElementById(`step-indicator-${currentStep}`).classList.remove('active');
+    document.getElementById(`step-indicator-${currentStep}`).classList.add('done');
+
+    currentStep = n;
+    document.getElementById(`step-${n}`).classList.add('active');
+    document.getElementById(`step-indicator-${n}`).classList.add('active');
+    document.getElementById(`step-indicator-${n}`).classList.remove('done');
+    window.scrollTo(0, 0);
+  }
+
+  async function goToStep2() {
+    clearAlert('alert-box');
+
+    if (!selectedEventType) {
+      showAlert('alert-box', 'Please select an event type.');
+      return;
+    }
+    if (!document.getElementById('event-name').value.trim()) {
+      showAlert('alert-box', 'Please enter an event name.');
+      return;
+    }
+    if (!document.getElementById('event-date').value) {
+      showAlert('alert-box', 'Please select a date.');
+      return;
+    }
+    if (!document.getElementById('event-time').value) {
+      showAlert('alert-box', 'Please enter a time.');
+      return;
+    }
+    if (!document.getElementById('event-location').value.trim()) {
+      showAlert('alert-box', 'Please enter a location.');
+      return;
+    }
+
+    goToStep(2);
+    await loadTemplates();
+  }
+
+  async function loadTemplates() {
+    const grid = document.getElementById('template-grid');
+    try {
+      const templates = await api.get(`/templates?eventType=${selectedEventType}`);
+      grid.innerHTML = templates.map(t => `
+        <div class="template-option" data-name="${t.name}" onclick="selectTemplate('${t.name}', this)">
+          <h4>${t.name}</h4>
+          <ul class="template-sections">
+            ${t.sections.map(s => `<li>${s.title}${s.isRequired ? ' <em style="color:var(--primary);font-size:0.75rem">(required)</em>' : ''}</li>`).join('')}
+          </ul>
+        </div>
+      `).join('');
+    } catch (err) {
+      grid.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+    }
+  }
+
+  function selectTemplate(name, el) {
+    selectedTemplate = name;
+    document.querySelectorAll('.template-option').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+    document.getElementById('confirm-template-btn').disabled = false;
+  }
+
+  async function createProgram() {
+    clearAlert('alert-box');
+    if (!selectedTemplate) {
+      showAlert('alert-box', 'Please select a template.');
+      return;
+    }
+
+    goToStep(3);
+
+    try {
+      const program = await api.post('/programs', {
+        eventName: document.getElementById('event-name').value.trim(),
+        eventType: selectedEventType,
+        templateName: selectedTemplate,
+        eventDate: document.getElementById('event-date').value,
+        eventTime: document.getElementById('event-time').value,
+        location: document.getElementById('event-location').value.trim(),
+        description: document.getElementById('event-description').value.trim() || null,
+      });
+
+      // Go straight to the editor
+      window.location.href = `/editor.html?id=${program.id}`;
+    } catch (err) {
+      goToStep(2);
+      showAlert('alert-box', err.message);
+    }
+  }
+</script>
+</body>
+</html>

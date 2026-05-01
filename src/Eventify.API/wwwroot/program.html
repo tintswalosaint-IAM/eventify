@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Event Program — Eventify</title>
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    /* Public program view — mobile-first, clean, elegant */
+    body { background: #F9FAFB; }
+
+    .program-wrapper {
+      max-width: 480px;
+      margin: 0 auto;
+      background: white;
+      min-height: 100vh;
+      box-shadow: 0 0 40px rgba(0,0,0,0.1);
+    }
+
+    .program-header {
+      padding: 2rem 1.5rem 1.5rem;
+      text-align: center;
+      color: white;
+    }
+    .program-header .event-type-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      opacity: 0.85;
+      margin-bottom: 0.5rem;
+    }
+    .program-header h1 {
+      font-size: 1.6rem;
+      font-weight: 800;
+      margin-bottom: 0.5rem;
+      color: white;
+    }
+    .program-header .event-meta {
+      font-size: 0.9rem;
+      opacity: 0.9;
+    }
+    .program-header .event-location {
+      font-size: 0.8rem;
+      opacity: 0.8;
+      margin-top: 0.25rem;
+    }
+
+    .program-section {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid #F3F4F6;
+    }
+    .program-section:last-of-type { border-bottom: none; }
+
+    .section-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      font-weight: 700;
+      margin-bottom: 0.6rem;
+    }
+
+    .section-text {
+      font-size: 0.95rem;
+      color: #374151;
+      line-height: 1.7;
+      white-space: pre-wrap;
+    }
+
+    .cover-image {
+      width: 100%;
+      max-height: 280px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .gallery-grid img {
+      width: 100%;
+      height: 120px;
+      object-fit: cover;
+      border-radius: 6px;
+    }
+
+    .program-footer {
+      padding: 2rem 1.5rem;
+      text-align: center;
+      color: #9CA3AF;
+      font-size: 0.75rem;
+      border-top: 1px solid #F3F4F6;
+    }
+    .program-footer a { color: #6B7280; text-decoration: none; }
+
+    /* Password gate */
+    .password-gate {
+      max-width: 400px;
+      margin: 4rem auto;
+      padding: 1rem;
+    }
+
+    /* Share bar at bottom */
+    .share-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: white;
+      border-top: 1px solid #E5E7EB;
+      padding: 0.75rem 1rem;
+      display: flex;
+      gap: 0.75rem;
+      justify-content: center;
+      box-shadow: 0 -4px 12px rgba(0,0,0,0.08);
+      z-index: 50;
+    }
+    .share-bar button {
+      flex: 1;
+      max-width: 200px;
+    }
+    .program-wrapper { padding-bottom: 80px; }
+  </style>
+</head>
+<body>
+
+<div id="loading" class="loading-overlay" style="min-height:100vh">
+  <div class="spinner"></div>
+  <span>Loading program...</span>
+</div>
+
+<!-- Password gate (shown for protected programs) -->
+<div id="password-gate" class="hidden">
+  <div class="password-gate">
+    <div class="text-center mb-3">
+      <div style="font-size:3rem;margin-bottom:1rem">🔒</div>
+      <h2>Protected Program</h2>
+      <p>This event program is password protected. Enter the password to view it.</p>
+    </div>
+    <div id="gate-alert"></div>
+    <div class="form-group">
+      <label for="gate-password">Password</label>
+      <input type="password" id="gate-password" placeholder="Enter password" />
+    </div>
+    <button class="btn btn-primary btn-full btn-lg" onclick="submitPassword()">View Program</button>
+    <p class="text-center mt-2" style="font-size:0.85rem">
+      <a href="/" style="color:var(--text-muted)">← Back to Eventify</a>
+    </p>
+  </div>
+</div>
+
+<!-- Program content -->
+<div id="program-content" class="hidden">
+  <div class="program-wrapper">
+    <div class="program-header" id="program-header"></div>
+    <div id="program-sections"></div>
+    <div class="program-footer">
+      <p>Created with <a href="/">Eventify</a></p>
+      <p style="margin-top:0.25rem">Digital event programs for every occasion</p>
+    </div>
+  </div>
+
+  <!-- Share bar -->
+  <div class="share-bar">
+    <button class="btn btn-outline btn-sm" onclick="shareProgram()">📤 Share</button>
+    <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Print</button>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+<script>
+  // Extract slug from URL: /program/my-event-slug → "my-event-slug"
+  const slug = window.location.pathname.split('/program/')[1];
+  if (!slug) window.location.href = '/';
+
+  let enteredPassword = null;
+
+  async function loadProgram() {
+    document.getElementById('loading').style.display = 'flex';
+
+    const headers = {};
+    if (enteredPassword) headers['X-Program-Password'] = enteredPassword;
+
+    try {
+      const res = await fetch(`/api/view/${slug}`, { headers });
+      const data = await res.json();
+
+      if (res.status === 403 && data.requiresPassword) {
+        // Show password gate
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('password-gate').classList.remove('hidden');
+        return;
+      }
+
+      if (!res.ok) {
+        document.getElementById('loading').innerHTML = `
+          <div style="text-align:center;padding:2rem">
+            <div style="font-size:3rem;margin-bottom:1rem">😔</div>
+            <h2>Program Not Found</h2>
+            <p>This program doesn't exist or hasn't been published yet.</p>
+            <a href="/" class="btn btn-primary mt-2">Go to Eventify</a>
+          </div>`;
+        return;
+      }
+
+      renderProgram(data);
+    } catch (err) {
+      document.getElementById('loading').innerHTML =
+        `<div class="alert alert-error">Failed to load program: ${err.message}</div>`;
+    }
+  }
+
+  async function submitPassword() {
+    enteredPassword = document.getElementById('gate-password').value;
+    document.getElementById('gate-alert').innerHTML = '';
+
+    const res = await fetch(`/api/view/${slug}`, {
+      headers: { 'X-Program-Password': enteredPassword }
+    });
+    const data = await res.json();
+
+    if (res.status === 403) {
+      document.getElementById('gate-alert').innerHTML =
+        `<div class="alert alert-error">${data.error}</div>`;
+      return;
+    }
+
+    document.getElementById('password-gate').classList.add('hidden');
+    renderProgram(data);
+  }
+
+  function renderProgram(p) {
+    document.title = `${p.eventName} — Eventify`;
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('program-content').classList.remove('hidden');
+
+    const typeColors = {
+      Funeral: '#374151',
+      Wedding: '#9D174D',
+      ChurchService: '#5B21B6',
+      Celebration: '#92400E',
+    };
+    const accentColor = typeColors[p.eventType] || '#2D6A4F';
+
+    // Header
+    document.getElementById('program-header').style.background = accentColor;
+    document.getElementById('program-header').innerHTML = `
+      <div class="event-type-label">${eventTypeLabel(p.eventType)}</div>
+      <h1>${p.eventName}</h1>
+      <div class="event-meta">${formatDate(p.eventDate)}${p.eventTime ? ' • ' + p.eventTime : ''}</div>
+      ${p.location ? `<div class="event-location">📍 ${p.location}</div>` : ''}
+      ${p.description ? `<div style="font-size:0.85rem;opacity:0.85;margin-top:0.75rem;font-style:italic">${p.description}</div>` : ''}
+    `;
+
+    // Sections
+    const sectionsEl = document.getElementById('program-sections');
+    sectionsEl.innerHTML = p.sections.map(s => renderSection(s, accentColor)).join('');
+  }
+
+  function renderSection(s, accentColor) {
+    if (s.sectionType === 'cover') {
+      const imgSrc = s.imageUrl || `https://placehold.co/480x280/${accentColor.replace('#','')}/ffffff?text=Cover+Photo`;
+      return `<img class="cover-image" src="${imgSrc}" alt="Cover photo" />`;
+    }
+
+    if (s.sectionType === 'gallery') {
+      let urls = [];
+      try { urls = JSON.parse(s.galleryJson) || []; } catch {}
+      if (!urls.length) return '';
+      return `
+        <div class="program-section">
+          <div class="section-label" style="color:${accentColor}">${s.title}</div>
+          <div class="gallery-grid">
+            ${urls.map(u => `<img src="${u}" alt="Gallery photo" />`).join('')}
+          </div>
+        </div>`;
+    }
+
+    // Text section
+    const content = (s.textContent || '').trim();
+    if (!content) return '';
+
+    return `
+      <div class="program-section">
+        <div class="section-label" style="color:${accentColor}">${s.title}</div>
+        <div class="section-text">${content}</div>
+      </div>`;
+  }
+
+  function shareProgram() {
+    if (navigator.share) {
+      navigator.share({
+        title: document.title,
+        url: window.location.href,
+      });
+    } else {
+      navigator.clipboard.writeText(window.location.href).then(() => {
+        alert('Link copied to clipboard!');
+      });
+    }
+  }
+
+  loadProgram();
+</script>
+</body>
+</html>

@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edit Program — Eventify</title>
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    .editor-layout {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 1.5rem;
+      align-items: start;
+    }
+    @media (max-width: 768px) {
+      .editor-layout { grid-template-columns: 1fr; }
+      .preview-panel { order: -1; }
+    }
+
+    /* Section editor */
+    .section-item {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 0.75rem;
+      overflow: hidden;
+      transition: border-color 0.15s;
+    }
+    .section-item.disabled { opacity: 0.55; }
+    .section-item:hover { border-color: var(--primary-light); }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.85rem 1rem;
+      background: var(--surface-2);
+      cursor: pointer;
+      user-select: none;
+    }
+    .section-drag { cursor: grab; color: var(--text-muted); font-size: 1.1rem; }
+    .section-title { flex: 1; font-weight: 600; font-size: 0.95rem; }
+    .section-required { font-size: 0.7rem; color: var(--primary); font-weight: 600; }
+    .section-toggle { cursor: pointer; font-size: 1.1rem; }
+
+    .section-body { padding: 1rem; display: none; }
+    .section-body.open { display: block; }
+
+    .section-body textarea {
+      font-family: var(--font);
+      min-height: 120px;
+      white-space: pre-wrap;
+    }
+
+    /* Reorder buttons */
+    .reorder-btns { display: flex; flex-direction: column; gap: 2px; }
+    .reorder-btn {
+      background: none; border: 1px solid var(--border);
+      border-radius: 4px; cursor: pointer; padding: 2px 6px;
+      font-size: 0.7rem; color: var(--text-muted);
+      line-height: 1;
+    }
+    .reorder-btn:hover { background: var(--surface-2); }
+
+    /* Mobile preview panel */
+    .preview-panel { position: sticky; top: 80px; }
+    .phone-frame {
+      background: #1a1a1a;
+      border-radius: 36px;
+      padding: 12px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      max-width: 320px;
+      margin: 0 auto;
+    }
+    .phone-screen {
+      background: white;
+      border-radius: 26px;
+      overflow: hidden;
+      height: 580px;
+      overflow-y: auto;
+    }
+    .phone-screen::-webkit-scrollbar { width: 4px; }
+    .phone-screen::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* Publish panel */
+    .publish-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      margin-top: 1rem;
+    }
+    .publish-panel h4 { margin-bottom: 0.75rem; }
+
+    .share-url {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.5rem 0.75rem;
+      font-size: 0.8rem;
+      word-break: break-all;
+      margin-bottom: 0.75rem;
+    }
+    .share-url a { color: var(--primary); text-decoration: none; flex: 1; }
+
+    .qr-placeholder {
+      background: var(--surface-2);
+      border: 2px dashed var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1.5rem;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      margin-bottom: 0.75rem;
+    }
+    .qr-placeholder .qr-icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a href="/" class="navbar-brand">Eventify<span>.</span></a>
+  <div class="navbar-actions" id="nav-actions"></div>
+</nav>
+
+<div class="container page">
+  <div class="mb-2">
+    <a href="/dashboard.html" style="color:var(--text-muted);font-size:0.9rem;text-decoration:none">← Back to Dashboard</a>
+  </div>
+
+  <div id="alert-box"></div>
+
+  <div id="loading" class="loading-overlay">
+    <div class="spinner"></div>
+    <span>Loading program...</span>
+  </div>
+
+  <div id="editor-content" class="hidden">
+    <div class="flex-between mb-3" style="flex-wrap:wrap;gap:1rem">
+      <div>
+        <h2 id="program-title">Loading...</h2>
+        <p id="program-meta" class="text-muted"></p>
+      </div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" onclick="togglePreview()">📱 Preview</button>
+        <button class="btn btn-primary" id="publish-btn" onclick="openPublishModal()">🚀 Publish</button>
+      </div>
+    </div>
+
+    <div class="editor-layout">
+      <!-- Left: Section editor -->
+      <div>
+        <div class="card mb-2">
+          <div class="card-header">
+            <h3>Sections</h3>
+            <span style="font-size:0.8rem;color:var(--text-muted)">Click to expand • Drag to reorder</span>
+          </div>
+          <div id="sections-list"></div>
+        </div>
+
+        <!-- Event details editor -->
+        <div class="card" id="details-card">
+          <div class="card-header">
+            <h3>Event Details</h3>
+            <button class="btn btn-ghost btn-sm" onclick="saveDetails()">Save</button>
+          </div>
+          <div class="form-group">
+            <label>Event Name</label>
+            <input type="text" id="edit-event-name" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Date</label>
+              <input type="date" id="edit-event-date" />
+            </div>
+            <div class="form-group">
+              <label>Time</label>
+              <input type="time" id="edit-event-time" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Location</label>
+            <input type="text" id="edit-event-location" />
+          </div>
+          <div class="form-group">
+            <label>Description</label>
+            <textarea id="edit-event-description"></textarea>
+          </div>
+          <button class="btn btn-primary" onclick="saveDetails()">Save Details</button>
+        </div>
+      </div>
+
+      <!-- Right: Mobile preview + publish -->
+      <div class="preview-panel">
+        <div class="phone-frame">
+          <div class="phone-screen" id="phone-preview">
+            <div class="loading-overlay"><div class="spinner"></div></div>
+          </div>
+        </div>
+
+        <!-- Publish panel -->
+        <div class="publish-panel" id="publish-panel" style="display:none">
+          <h4>🔗 Share Your Program</h4>
+          <div class="share-url">
+            <a id="share-link" href="#" target="_blank"></a>
+            <button onclick="copyLink()" class="btn btn-ghost btn-sm">Copy</button>
+          </div>
+          <div class="qr-placeholder">
+            <div class="qr-icon">⬛</div>
+            <p>QR Code</p>
+            <p style="font-size:0.75rem">Scan to open on mobile</p>
+            <p style="font-size:0.7rem;margin-top:0.5rem;color:var(--text-muted)">(QR generation coming soon)</p>
+          </div>
+          <button class="btn btn-danger btn-full btn-sm" onclick="unpublish()">Unpublish</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Publish modal -->
+<div class="modal-backdrop hidden" id="publish-modal">
+  <div class="modal">
+    <h3>Publish Program</h3>
+    <p>Your program will be accessible via a unique public link.</p>
+    <div class="form-group">
+      <label for="publish-password">Password Protection (optional)</label>
+      <input type="password" id="publish-password" placeholder="Leave blank for public access" />
+      <p style="font-size:0.8rem;color:var(--text-muted);margin-top:0.3rem">If set, viewers must enter this password to see the program.</p>
+    </div>
+    <div id="publish-alert"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closePublishModal()">Cancel</button>
+      <button class="btn btn-primary" id="confirm-publish-btn" onclick="publishProgram()">🚀 Publish Now</button>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+<script>
+  requireAuth();
+  initNavbar();
+
+  const params = new URLSearchParams(window.location.search);
+  const programId = params.get('id');
+  if (!programId) window.location.href = '/dashboard.html';
+
+  let program = null;
+  let saveTimers = {}; // debounce timers per section
+
+  // Load the program
+  async function loadProgram() {
+    try {
+      program = await api.get(`/programs/${programId}`);
+      renderEditor();
+    } catch (err) {
+      document.getElementById('loading').innerHTML =
+        `<div class="alert alert-error">Failed to load program: ${err.message}</div>`;
+    }
+  }
+
+  function renderEditor() {
+    document.getElementById('loading').classList.add('hidden');
+    document.getElementById('editor-content').classList.remove('hidden');
+
+    document.getElementById('program-title').textContent = program.eventName;
+    document.getElementById('program-meta').textContent =
+      `${eventTypeLabel(program.eventType)} • ${formatDate(program.eventDate)} • ${program.location}`;
+
+    // Fill details form
+    document.getElementById('edit-event-name').value = program.eventName;
+    document.getElementById('edit-event-date').value = program.eventDate;
+    document.getElementById('edit-event-time').value = program.eventTime;
+    document.getElementById('edit-event-location').value = program.location;
+    document.getElementById('edit-event-description').value = program.description || '';
+
+    renderSections();
+    renderPreview();
+
+    // Show publish panel if already published
+    if (program.isPublished) {
+      showPublishPanel();
+      document.getElementById('publish-btn').textContent = '✅ Published';
+      document.getElementById('publish-btn').classList.add('btn-ghost');
+      document.getElementById('publish-btn').classList.remove('btn-primary');
+    }
+  }
+
+  function renderSections() {
+    const list = document.getElementById('sections-list');
+    list.innerHTML = program.sections.map((s, idx) => `
+      <div class="section-item ${s.isEnabled ? '' : 'disabled'}" id="section-${s.id}" data-id="${s.id}">
+        <div class="section-header" onclick="toggleSection(${s.id})">
+          <div class="reorder-btns" onclick="event.stopPropagation()">
+            <button class="reorder-btn" onclick="moveSection(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>▲</button>
+            <button class="reorder-btn" onclick="moveSection(${idx}, 1)" ${idx === program.sections.length - 1 ? 'disabled' : ''}>▼</button>
+          </div>
+          <span class="section-title">${s.title}</span>
+          ${s.isRequired ? '<span class="section-required">Required</span>' : ''}
+          <span class="section-toggle" onclick="event.stopPropagation();toggleEnabled(${s.id}, ${!s.isEnabled})">
+            ${s.isEnabled ? '👁' : '🚫'}
+          </span>
+        </div>
+        <div class="section-body" id="body-${s.id}">
+          ${renderSectionEditor(s)}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderSectionEditor(s) {
+    if (s.sectionType === 'cover') {
+      return `
+        <div class="form-group">
+          <label>Cover Image URL</label>
+          <input type="url" id="img-${s.id}" value="${s.imageUrl || ''}"
+            placeholder="https://... or leave blank for placeholder"
+            oninput="debounceSave(${s.id})" />
+          <p style="font-size:0.8rem;color:var(--text-muted);margin-top:0.3rem">
+            Paste an image URL. Full image upload coming in next version.
+          </p>
+        </div>`;
+    }
+    if (s.sectionType === 'gallery') {
+      return `
+        <div class="form-group">
+          <label>Gallery Image URLs (one per line)</label>
+          <textarea id="gallery-${s.id}" placeholder="https://image1.jpg&#10;https://image2.jpg"
+            oninput="debounceSave(${s.id})">${parseGallery(s.galleryJson).join('\n')}</textarea>
+          <p style="font-size:0.8rem;color:var(--text-muted);margin-top:0.3rem">
+            Enter one image URL per line.
+          </p>
+        </div>`;
+    }
+    // Default: text section
+    return `
+      <div class="form-group">
+        <label>Content</label>
+        <textarea id="text-${s.id}" oninput="debounceSave(${s.id})">${s.textContent || ''}</textarea>
+      </div>`;
+  }
+
+  function parseGallery(json) {
+    try { return JSON.parse(json) || []; }
+    catch { return []; }
+  }
+
+  // Auto-save with debounce (saves 800ms after user stops typing)
+  function debounceSave(sectionId) {
+    clearTimeout(saveTimers[sectionId]);
+    saveTimers[sectionId] = setTimeout(() => saveSection(sectionId), 800);
+  }
+
+  async function saveSection(sectionId) {
+    const section = program.sections.find(s => s.id === sectionId);
+    if (!section) return;
+
+    let body = {};
+    if (section.sectionType === 'cover') {
+      body = { imageUrl: document.getElementById(`img-${sectionId}`)?.value || null };
+    } else if (section.sectionType === 'gallery') {
+      const lines = document.getElementById(`gallery-${sectionId}`)?.value || '';
+      const urls = lines.split('\n').map(l => l.trim()).filter(Boolean);
+      body = { galleryJson: JSON.stringify(urls) };
+    } else {
+      body = { textContent: document.getElementById(`text-${sectionId}`)?.value || null };
+    }
+
+    try {
+      const updated = await api.put(`/programs/${programId}/sections/${sectionId}`, body);
+      // Update local state
+      const idx = program.sections.findIndex(s => s.id === sectionId);
+      if (idx >= 0) program.sections[idx] = { ...program.sections[idx], ...updated };
+      renderPreview();
+    } catch (err) {
+      showAlert('alert-box', `Auto-save failed: ${err.message}`);
+    }
+  }
+
+  function toggleSection(sectionId) {
+    const body = document.getElementById(`body-${sectionId}`);
+    body.classList.toggle('open');
+  }
+
+  async function toggleEnabled(sectionId, enable) {
+    try {
+      await api.put(`/programs/${programId}/sections/${sectionId}/toggle`, { isEnabled: enable });
+      const idx = program.sections.findIndex(s => s.id === sectionId);
+      if (idx >= 0) program.sections[idx].isEnabled = enable;
+      renderSections();
+      renderPreview();
+    } catch (err) {
+      showAlert('alert-box', err.message);
+    }
+  }
+
+  async function moveSection(idx, direction) {
+    const newIdx = idx + direction;
+    if (newIdx < 0 || newIdx >= program.sections.length) return;
+
+    // Swap in local array
+    [program.sections[idx], program.sections[newIdx]] = [program.sections[newIdx], program.sections[idx]];
+
+    // Send new order to API
+    const orderedIds = program.sections.map(s => s.id);
+    try {
+      await api.put(`/programs/${programId}/sections/reorder`, { sectionIds: orderedIds });
+      renderSections();
+      renderPreview();
+    } catch (err) {
+      showAlert('alert-box', err.message);
+    }
+  }
+
+  async function saveDetails() {
+    clearAlert('alert-box');
+    try {
+      program = await api.put(`/programs/${programId}`, {
+        eventName: document.getElementById('edit-event-name').value.trim(),
+        eventDate: document.getElementById('edit-event-date').value,
+        eventTime: document.getElementById('edit-event-time').value,
+        location: document.getElementById('edit-event-location').value.trim(),
+        description: document.getElementById('edit-event-description').value.trim() || null,
+      });
+      document.getElementById('program-title').textContent = program.eventName;
+      document.getElementById('program-meta').textContent =
+        `${eventTypeLabel(program.eventType)} • ${formatDate(program.eventDate)} • ${program.location}`;
+      showAlert('alert-box', 'Details saved.', 'success');
+      renderPreview();
+    } catch (err) {
+      showAlert('alert-box', err.message);
+    }
+  }
+
+  // --- Publish ---
+  function openPublishModal() {
+    document.getElementById('publish-modal').classList.remove('hidden');
+  }
+  function closePublishModal() {
+    document.getElementById('publish-modal').classList.add('hidden');
+  }
+
+  async function publishProgram() {
+    clearAlert('publish-alert');
+    setLoading('confirm-publish-btn', true, 'Publishing...');
+    const password = document.getElementById('publish-password').value;
+    try {
+      program = await api.post(`/programs/${programId}/publish`, { password: password || null });
+      closePublishModal();
+      showPublishPanel();
+      document.getElementById('publish-btn').textContent = '✅ Published';
+      document.getElementById('publish-btn').classList.add('btn-ghost');
+      document.getElementById('publish-btn').classList.remove('btn-primary');
+      showAlert('alert-box', 'Program published! Share the link below.', 'success');
+    } catch (err) {
+      document.getElementById('publish-alert').innerHTML =
+        `<div class="alert alert-error">${err.message}</div>`;
+    } finally {
+      setLoading('confirm-publish-btn', false);
+    }
+  }
+
+  function showPublishPanel() {
+    const panel = document.getElementById('publish-panel');
+    panel.style.display = 'block';
+    const url = `${window.location.origin}/program/${program.slug}`;
+    const link = document.getElementById('share-link');
+    link.href = url;
+    link.textContent = url;
+  }
+
+  async function unpublish() {
+    try {
+      program = await api.post(`/programs/${programId}/unpublish`);
+      document.getElementById('publish-panel').style.display = 'none';
+      document.getElementById('publish-btn').textContent = '🚀 Publish';
+      document.getElementById('publish-btn').classList.remove('btn-ghost');
+      document.getElementById('publish-btn').classList.add('btn-primary');
+      showAlert('alert-box', 'Program unpublished.', 'info');
+    } catch (err) {
+      showAlert('alert-box', err.message);
+    }
+  }
+
+  function copyLink() {
+    const url = document.getElementById('share-link').textContent;
+    navigator.clipboard.writeText(url).then(() => {
+      showAlert('alert-box', 'Link copied to clipboard!', 'success');
+    });
+  }
+
+  function togglePreview() {
+    const panel = document.querySelector('.preview-panel');
+    panel.style.display = panel.style.display === 'none' ? '' : 'none';
+  }
+
+  // --- Live preview ---
+  function renderPreview() {
+    if (!program) return;
+    const screen = document.getElementById('phone-preview');
+    screen.innerHTML = buildProgramHtml(program, true);
+  }
+
+  // Build the program HTML (shared between preview and public view)
+  function buildProgramHtml(p, isPreview = false) {
+    const enabledSections = p.sections.filter(s => s.isEnabled).sort((a, b) => a.position - b.position);
+
+    const typeColors = {
+      Funeral: '#374151',
+      Wedding: '#9D174D',
+      ChurchService: '#5B21B6',
+      Celebration: '#92400E',
+    };
+    const accentColor = typeColors[p.eventType] || '#2D6A4F';
+
+    const sectionsHtml = enabledSections.map(s => {
+      if (s.sectionType === 'cover') {
+        const imgSrc = s.imageUrl || `https://placehold.co/400x220/${accentColor.replace('#','')}/ffffff?text=${encodeURIComponent(p.eventName)}`;
+        return `<div style="width:100%"><img src="${imgSrc}" style="width:100%;height:180px;object-fit:cover" alt="Cover" /></div>`;
+      }
+      if (s.sectionType === 'gallery') {
+        const urls = parseGallery(s.galleryJson);
+        if (!urls.length) return `<div style="padding:1rem 1.25rem"><h4 style="color:${accentColor};font-size:0.85rem;text-transform:uppercase;letter-spacing:1px;margin-bottom:0.5rem">${s.title}</h4><p style="color:#9CA3AF;font-size:0.8rem;font-style:italic">No images added yet</p></div>`;
+        return `<div style="padding:1rem 1.25rem">
+          <h4 style="color:${accentColor};font-size:0.85rem;text-transform:uppercase;letter-spacing:1px;margin-bottom:0.75rem">${s.title}</h4>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
+            ${urls.map(u => `<img src="${u}" style="width:100%;height:80px;object-fit:cover;border-radius:4px" alt="" />`).join('')}
+          </div>
+        </div>`;
+      }
+      // Text section
+      const content = (s.textContent || '').replace(/\n/g, '<br>');
+      return `<div style="padding:1rem 1.25rem;border-bottom:1px solid #F3F4F6">
+        <h4 style="color:${accentColor};font-size:0.85rem;text-transform:uppercase;letter-spacing:1px;margin-bottom:0.5rem">${s.title}</h4>
+        <p style="font-size:0.85rem;color:#374151;line-height:1.6">${content || '<em style="color:#9CA3AF">No content yet</em>'}</p>
+      </div>`;
+    }).join('');
+
+    return `
+      <div style="font-family:'Segoe UI',system-ui,sans-serif;background:white;min-height:100%">
+        <div style="background:${accentColor};color:white;padding:1.25rem;text-align:center">
+          <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:2px;opacity:0.8;margin-bottom:0.25rem">${eventTypeLabel(p.eventType)}</div>
+          <h2 style="font-size:1.1rem;font-weight:700;margin-bottom:0.25rem">${p.eventName}</h2>
+          <div style="font-size:0.8rem;opacity:0.9">${formatDate(p.eventDate)} ${p.eventTime ? '• ' + p.eventTime : ''}</div>
+          ${p.location ? `<div style="font-size:0.75rem;opacity:0.8;margin-top:0.2rem">📍 ${p.location}</div>` : ''}
+        </div>
+        ${sectionsHtml}
+        <div style="padding:1.5rem;text-align:center;color:#9CA3AF;font-size:0.7rem;border-top:1px solid #F3F4F6">
+          Created with Eventify
+        </div>
+      </div>`;
+  }
+
+  loadProgram();
+</script>
+</body>
+</html>

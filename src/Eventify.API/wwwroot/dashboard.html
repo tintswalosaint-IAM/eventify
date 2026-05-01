@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Programs — Eventify</title>
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    .dashboard-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 2rem;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .programs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.25rem;
+    }
+    .program-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .program-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+
+    .program-card-header {
+      padding: 1.25rem 1.25rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .program-card-header h3 {
+      font-size: 1rem;
+      margin-bottom: 0.4rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .program-meta {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .program-card-body { padding: 0.75rem 1.25rem; font-size: 0.85rem; color: var(--text-muted); }
+    .program-card-body .detail { display: flex; gap: 0.4rem; margin-bottom: 0.3rem; }
+
+    .program-card-actions {
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a href="/" class="navbar-brand">Eventify<span>.</span></a>
+  <div class="navbar-actions" id="nav-actions"></div>
+</nav>
+
+<div class="container page">
+  <div class="dashboard-header">
+    <div>
+      <h2>My Programs</h2>
+      <p id="program-count" class="text-muted"></p>
+    </div>
+    <a href="/create.html" class="btn btn-primary">
+      + New Program
+    </a>
+  </div>
+
+  <div id="alert-box"></div>
+  <div id="programs-container">
+    <div class="loading-overlay">
+      <div class="spinner"></div>
+      <span>Loading your programs...</span>
+    </div>
+  </div>
+</div>
+
+<!-- Delete confirmation modal -->
+<div class="modal-backdrop hidden" id="delete-modal">
+  <div class="modal">
+    <h3>Delete Program?</h3>
+    <p>This will permanently delete "<span id="delete-program-name"></span>" and all its content. This cannot be undone.</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeDeleteModal()">Cancel</button>
+      <button class="btn btn-danger" id="confirm-delete-btn" onclick="confirmDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+<script>
+  requireAuth();
+  initNavbar();
+
+  let programToDelete = null;
+
+  // Load all programs on page load
+  async function loadPrograms() {
+    try {
+      const programs = await api.get('/programs');
+      renderPrograms(programs);
+    } catch (err) {
+      document.getElementById('programs-container').innerHTML =
+        `<div class="alert alert-error">Failed to load programs: ${err.message}</div>`;
+    }
+  }
+
+  function renderPrograms(programs) {
+    const container = document.getElementById('programs-container');
+    const countEl = document.getElementById('program-count');
+
+    if (programs.length === 0) {
+      countEl.textContent = '';
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="icon">📋</div>
+          <h3>No programs yet</h3>
+          <p>Create your first digital event program to get started.</p>
+          <a href="/create.html" class="btn btn-primary btn-lg">+ Create Your First Program</a>
+        </div>`;
+      return;
+    }
+
+    countEl.textContent = `${programs.length} program${programs.length !== 1 ? 's' : ''}`;
+
+    container.innerHTML = `<div class="programs-grid">${programs.map(renderCard).join('')}</div>`;
+  }
+
+  function renderCard(p) {
+    const statusBadge = p.isPublished
+      ? `<span class="badge badge-published">Published</span>`
+      : `<span class="badge badge-draft">Draft</span>`;
+
+    const typeBadge = `<span class="badge ${eventTypeBadge(p.eventType)}">${eventTypeLabel(p.eventType)}</span>`;
+
+    const shareBtn = p.isPublished
+      ? `<a href="/program/${p.slug}" target="_blank" class="btn btn-ghost btn-sm">👁 View</a>`
+      : '';
+
+    return `
+      <div class="program-card">
+        <div class="program-card-header">
+          <h3 title="${p.eventName}">${p.eventName}</h3>
+          <div class="program-meta">
+            ${typeBadge}
+            ${statusBadge}
+          </div>
+        </div>
+        <div class="program-card-body">
+          <div class="detail">📅 ${formatDate(p.eventDate)}</div>
+          <div class="detail">📍 ${p.location || '—'}</div>
+          <div class="detail">🎨 ${p.templateName}</div>
+        </div>
+        <div class="program-card-actions">
+          <a href="/editor.html?id=${p.id}" class="btn btn-primary btn-sm">✏️ Edit</a>
+          ${shareBtn}
+          <button onclick="duplicateProgram(${p.id})" class="btn btn-ghost btn-sm">⧉ Duplicate</button>
+          <button onclick="openDeleteModal(${p.id}, '${p.eventName.replace(/'/g, "\\'")}')" class="btn btn-ghost btn-sm" style="color:var(--danger)">🗑 Delete</button>
+        </div>
+      </div>`;
+  }
+
+  async function duplicateProgram(id) {
+    try {
+      await api.post(`/programs/${id}/duplicate`);
+      showAlert('alert-box', 'Program duplicated successfully.', 'success');
+      loadPrograms();
+    } catch (err) {
+      showAlert('alert-box', err.message);
+    }
+  }
+
+  function openDeleteModal(id, name) {
+    programToDelete = id;
+    document.getElementById('delete-program-name').textContent = name;
+    document.getElementById('delete-modal').classList.remove('hidden');
+  }
+
+  function closeDeleteModal() {
+    programToDelete = null;
+    document.getElementById('delete-modal').classList.add('hidden');
+  }
+
+  async function confirmDelete() {
+    if (!programToDelete) return;
+    setLoading('confirm-delete-btn', true, 'Deleting...');
+    try {
+      await api.delete(`/programs/${programToDelete}`);
+      closeDeleteModal();
+      showAlert('alert-box', 'Program deleted.', 'success');
+      loadPrograms();
+    } catch (err) {
+      closeDeleteModal();
+      showAlert('alert-box', err.message);
+    }
+  }
+
+  loadPrograms();
+</script>
+</body>
+</html>
